@@ -63,6 +63,16 @@ final class ChangedActionTest extends BaseCase {
 		$this->assertContains( array( '/bin/' ), $this->calls );
 	}
 
+	public function test_trash_and_restore_each_fire_once(): void {
+		$id = $this->make( array( 'source' => '/bin/' ) );
+		$this->calls = array();
+		wp_trash_post( $id );
+		$this->assertCount( 1, $this->calls );
+		$this->calls = array();
+		wp_untrash_post( $id );
+		$this->assertCount( 1, $this->calls );
+	}
+
 	public function test_delete_fires_with_the_source(): void {
 		$id = $this->make( array( 'source' => '/gone/' ) );
 		$this->calls = array();

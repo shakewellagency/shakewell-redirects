@@ -121,8 +121,8 @@ final class Rules {
 
 		foreach ( $others as $o ) {
 			if ( $o['match'] === $f['match'] && self::norm( $o['source'] ) === self::norm( $f['source'] ) ) {
-				/* translators: %s: source path */
-				$errors[] = sprintf( __( 'A %1$s redirect for %2$s already exists.', 'shakewell-redirects' ), $f['match'], $f['source'] );
+				/* translators: 1: match type (exact or prefix), 2: source path */
+				$errors[] = sprintf( __( 'A redirect with match type "%1$s" for %2$s already exists.', 'shakewell-redirects' ), $f['match'], $f['source'] );
 				return compact( 'errors', 'warnings' );
 			}
 		}

@@ -2,7 +2,7 @@
 Contributors: shakewellagency
 Tags: redirects, 301, seo, headless, rest-api
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
 Stable tag: 0.1.1
 License: GPLv2 or later
@@ -56,11 +56,13 @@ The same import, a dry-run option and an export button are on Tools > Redirect i
 
 A headless front end can read the redirects and do the redirecting itself. Turn off redirecting in WordPress with `define( 'SHAKEWELL_REDIRECTS_DISABLE', true );` in wp-config.php, or `add_filter( 'shakewell_redirects_serve', '__return_false' );`.
 
+The loop and double-hop checks treat a full URL as local when its host is this site's. If the public front end has another host, add it: `add_filter( 'shakewell_redirects_local_hosts', fn( $hosts ) => array_merge( $hosts, array( 'www.example.com' ) ) );`
+
 The list is public, read-only and cacheable:
 
 `GET /wp-json/shakewell-redirects/v1/redirects`
 
-It returns `[{"source":"/newsletter/","target":"/newsletter-signup/","code":301,"match":"exact"}]` for enabled, published redirects only. No post IDs, authors or drafts are exposed. The response has an ETag and `Cache-Control: public, max-age=60, stale-while-revalidate=300`, and answers 304 to a matching `If-None-Match`.
+It returns `[{"source":"/newsletter/","target":"/newsletter-signup/","code":301,"match":"exact"}]` for enabled, published redirects only. No post IDs, authors or drafts are exposed. The response has an ETag and `Cache-Control: public, max-age=60, stale-while-revalidate=300`, and answers 304 to a matching `If-None-Match` (weak tags and lists of tags included).
 
 To refresh a front-end cache when redirects change, use the action. It fires after a redirect is created, updated, enabled, disabled, trashed, restored or deleted, with the source paths affected (including a source that was replaced). An import fires it once for the whole file.
 

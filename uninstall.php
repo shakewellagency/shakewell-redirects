@@ -14,7 +14,7 @@ if ( ( defined( 'SHAKEWELL_REDIRECTS_DELETE_DATA' ) && SHAKEWELL_REDIRECTS_DELET
 	$shakewell_redirects_ids = get_posts(
 		array(
 			'post_type'      => 'shakewell_redirect',
-			'post_status'    => 'any',
+			'post_status'    => array_values( get_post_stati() ), // Not 'any', which skips the trash.
 			'posts_per_page' => -1,
 			'fields'         => 'ids',
 		)

@@ -126,4 +126,27 @@ final class ValidationTest extends BaseCase {
 		self::factory()->post->create( array( 'post_type' => 'page', 'post_name' => 'soon', 'post_status' => 'draft' ) );
 		$this->assertSame( array(), $this->check( array( 'source' => '/soon/' ) )['warnings'] );
 	}
+
+	public function test_full_urls_on_extra_local_hosts_are_checked_for_double_hops(): void {
+		$this->make( array( 'source' => '/b/', 'target' => '/c/' ) );
+		$f = array( 'target' => 'https://www.example.org/b/' );
+		$this->assertSame( array(), $this->check( $f )['errors'], 'Not this site without the filter.' );
+		add_filter( 'shakewell_redirects_local_hosts', static fn( $hosts ) => array_merge( $hosts, array( 'WWW.example.org' ) ) );
+		$this->assertNotEmpty( $this->check( $f )['errors'] );
+		$this->assertNotEmpty( $this->check( array( 'target' => home_url( '/b/' ) ) )['errors'], 'The home URL still counts.' );
+	}
+
+	public function test_duplicate_message_reads_correctly(): void {
+		$id  = $this->make( array( 'source' => '/a/' ) );
+		$msg = $this->check( array( 'source' => '/a/' ) )['errors'][0];
+		$this->assertStringNotContainsString( 'A exact', $msg );
+		$this->assertStringContainsString( '"exact"', $msg );
+		$this->assertNotEmpty( $id );
+	}
+
+	public function test_a_careless_hosts_filter_does_not_break_validation(): void {
+		add_filter( 'shakewell_redirects_local_hosts', static fn( $hosts ) => array_merge( $hosts, array( 5, array( 'x' ) ) ) );
+		$this->assertSame( array(), $this->check( array() )['errors'] );
+		$this->assertSame( array(), $this->check( array( 'target' => 'https://www.example.org/b/' ) )['errors'] );
+	}
 }

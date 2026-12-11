@@ -76,8 +76,15 @@ final class Rules {
 			return $target;
 		}
 		$host = wp_parse_url( $target, PHP_URL_HOST );
-		$home = wp_parse_url( home_url(), PHP_URL_HOST );
-		if ( $host && $home && 0 === strcasecmp( $host, $home ) ) {
+		/**
+		 * Host names that count as this site when checking for loops and double hops.
+		 *
+		 * A headless site adds its public front-end host here, for example www.example.com.
+		 *
+		 * @param string[] $hosts Host names. Starts with the host of home_url().
+		 */
+		$hosts = (array) apply_filters( 'shakewell_redirects_local_hosts', array( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) );
+		if ( $host && in_array( strtolower( $host ), array_map( 'strtolower', array_filter( $hosts, 'is_string' ) ), true ) ) {
 			$path = (string) wp_parse_url( $target, PHP_URL_PATH );
 			return '' === $path ? '/' : $path;
 		}
@@ -121,8 +128,8 @@ final class Rules {
 
 		foreach ( $others as $o ) {
 			if ( $o['match'] === $f['match'] && self::norm( $o['source'] ) === self::norm( $f['source'] ) ) {
-				/* translators: %s: source path */
-				$errors[] = sprintf( __( 'A %1$s redirect for %2$s already exists.', 'shakewell-redirects' ), $f['match'], $f['source'] );
+				/* translators: 1: match type (exact or prefix), 2: source path */
+				$errors[] = sprintf( __( 'A redirect with match type "%1$s" for %2$s already exists.', 'shakewell-redirects' ), $f['match'], $f['source'] );
 				return compact( 'errors', 'warnings' );
 			}
 		}

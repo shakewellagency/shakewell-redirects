@@ -47,7 +47,9 @@ final class Rest {
 		$res  = new \WP_REST_Response( $list );
 		$res->header( 'ETag', $etag );
 		$res->header( 'Cache-Control', 'public, max-age=60, stale-while-revalidate=300' );
-		if ( $etag === $request->get_header( 'if_none_match' ) ) {
+		// If-None-Match may list several tags, may mark them weak (W/"..."), or be "*".
+		$sent = array_map( static fn( $tag ) => (string) preg_replace( '#^W/#', '', trim( $tag ) ), explode( ',', (string) $request->get_header( 'if_none_match' ) ) );
+		if ( in_array( $etag, $sent, true ) || in_array( '*', $sent, true ) ) {
 			$res->set_data( null );
 			$res->set_status( 304 );
 		}

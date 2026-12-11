@@ -39,8 +39,6 @@ final class Store {
 		add_action( 'init', array( self::class, 'register' ) );
 		add_action( 'update_post_meta', array( self::class, 'remember_old_source' ), 10, 3 );
 		add_action( 'save_post_' . self::CPT, array( self::class, 'on_change' ), 20 );
-		add_action( 'trashed_post', array( self::class, 'on_change' ) );
-		add_action( 'untrashed_post', array( self::class, 'on_change' ) );
 		add_action( 'before_delete_post', array( self::class, 'remember_before_delete' ), 10, 2 );
 		add_action( 'deleted_post', array( self::class, 'on_deleted' ), 10, 2 );
 	}
@@ -63,6 +61,7 @@ final class Store {
 					'add_new'       => __( 'Add redirect', 'shakewell-redirects' ),
 					'add_new_item'  => __( 'Add redirect', 'shakewell-redirects' ),
 					'edit_item'     => __( 'Edit redirect', 'shakewell-redirects' ),
+					'search_items'  => __( 'Search redirects', 'shakewell-redirects' ),
 					'not_found'     => __( 'No redirects found.', 'shakewell-redirects' ),
 				),
 				'public'              => false,
@@ -214,7 +213,7 @@ final class Store {
 	}
 
 	/**
-	 * Announces a created, updated, enabled, disabled, trashed or restored redirect.
+	 * Announces a created, updated, enabled, disabled, trashed or restored redirect. Trashing and restoring save the post too, so save_post covers them.
 	 *
 	 * @param int $post_id Post id.
 	 */

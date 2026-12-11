@@ -17,14 +17,24 @@ final class Admin {
 	private const NONCE = 'shakewell_redirects_save';
 
 	/**
+	 * Status each redirect had before the update in progress, by post id.
+	 *
+	 * @var array<int, string>
+	 */
+	private static array $was = array();
+
+	/**
 	 * Registers admin hooks.
 	 */
 	public static function boot(): void {
 		$cpt = Store::CPT;
 		add_action( "add_meta_boxes_$cpt", array( self::class, 'add_box' ) );
+		add_action( 'post_updated', array( self::class, 'remember_status' ), 10, 3 );
 		add_action( "save_post_$cpt", array( self::class, 'save' ) );
 		add_filter( 'redirect_post_location', array( self::class, 'drop_saved_message' ) );
 		add_action( 'admin_notices', array( self::class, 'notices' ) );
+		add_filter( 'posts_search', array( self::class, 'search' ), 10, 2 );
+		add_filter( 'post_updated_messages', array( self::class, 'messages' ) );
 		add_filter( "manage_{$cpt}_posts_columns", array( self::class, 'columns' ) );
 		add_action( "manage_{$cpt}_posts_custom_column", array( self::class, 'column' ), 10, 2 );
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
@@ -111,16 +121,36 @@ final class Admin {
 	}
 
 	/**
-	 * Validates and stores the fields. Invalid input is not stored and the redirect becomes a draft.
+	 * Remembers a redirect's status from before an update, so a refused save can put it back.
+	 *
+	 * @param int      $post_id Post id.
+	 * @param \WP_Post $after   Post after the update.
+	 * @param \WP_Post $before  Post before the update.
+	 */
+	public static function remember_status( $post_id, $after, $before ): void {
+		if ( Store::CPT === $after->post_type ) {
+			self::$was[ (int) $post_id ] = $before->post_status;
+		}
+	}
+
+	/**
+	 * Validates and stores the fields, from the edit form or, for Quick Edit and Bulk Edit, from what is already stored.
+	 *
+	 * Invalid input is never stored. A redirect that was not live stays a draft; one that already was live keeps its
+	 * status and old values, so a typo cannot take a working redirect offline.
 	 *
 	 * @param int $post_id Post id.
 	 */
 	public static function save( $post_id ): void {
-		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+		$post_id = (int) $post_id;
+		$was     = self::$was[ $post_id ] ?? null;
+		unset( self::$was[ $post_id ] );
+		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $post_id ) ) {
 			return;
 		}
 		$nonce = isset( $_POST['shakewell_redirects_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['shakewell_redirects_nonce'] ) ) : '';
 		if ( ! wp_verify_nonce( $nonce, self::NONCE ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			self::guard_publish( $post_id, $was );
 			return;
 		}
 		// Rules::clean, not sanitize_text_field, so percent-encoded URLs are stored unchanged; validate() refuses unsafe values.
@@ -132,7 +162,7 @@ final class Admin {
 			'match'   => $text( 'match' ),
 			'enabled' => '1' === $text( 'enabled' ),
 		);
-		$res  = Rules::validate( $f, Store::all( (int) $post_id ) );
+		$res  = Rules::validate( $f, Store::all( $post_id ) );
 		$user = get_current_user_id();
 		set_transient( "shakewell_redirects_notice_$user", $res, 120 );
 		if ( ! $res['errors'] ) {
@@ -142,14 +172,104 @@ final class Admin {
 			return;
 		}
 		set_transient( "shakewell_redirects_values_$user", $f, 120 );
-		remove_action( 'save_post_' . Store::CPT, array( self::class, 'save' ) );
+		if ( 'publish' === $was ) {
+			/* translators: %s: the target the live redirect still points at */
+			$res['errors'][] = sprintf( __( 'Nothing was changed. The redirect is still live and still points at %s.', 'shakewell-redirects' ), Store::row( $post_id )['target'] );
+			set_transient( "shakewell_redirects_notice_$user", $res, 120 );
+		} else {
+			self::set_status( $post_id, 'draft' );
+		}
+	}
+
+	/**
+	 * Validates a redirect that was published without the edit form (Quick Edit, Bulk Edit) and puts it back if it fails.
+	 *
+	 * A redirect that was already live is left alone: nothing about its stored values changed.
+	 * Note: Admin::boot() runs only on admin requests (admin-ajax included, so Quick Edit is covered). WP-CLI, cron and code that
+	 * publish a redirect directly are not checked.
+	 *
+	 * @param int         $post_id Post id.
+	 * @param string|null $was     Status before the update, null when this was not an update.
+	 */
+	private static function guard_publish( int $post_id, ?string $was ): void {
+		if ( null === $was || 'publish' === $was || 'publish' !== get_post_status( $post_id ) ) {
+			return;
+		}
+		$row = Store::row( $post_id );
+		$res = Rules::validate( array_intersect_key( $row, array_flip( Store::FIELDS ) ), Store::all( $post_id ) );
+		if ( ! $res['errors'] ) {
+			return;
+		}
+		$res['errors'] = array_map(
+			/* translators: 1: source path, 2: what is wrong */
+			static fn( $e ) => sprintf( __( 'Not published: %1$s. %2$s', 'shakewell-redirects' ), $row['source'], $e ),
+			$res['errors']
+		);
+		set_transient( 'shakewell_redirects_notice_' . get_current_user_id(), $res, 120 );
+		self::set_status( $post_id, in_array( $was, array( 'pending', 'private' ), true ) ? $was : 'draft' );
+	}
+
+	/**
+	 * Changes a redirect's status from inside save_post without running this save, or announcing the change, again.
+	 *
+	 * @param int    $post_id Post id.
+	 * @param string $status  New status.
+	 */
+	private static function set_status( int $post_id, string $status ): void {
+		$cpt      = Store::CPT;
+		$priority = has_action( "save_post_$cpt", array( Store::class, 'on_change' ) );
+		remove_action( "save_post_$cpt", array( self::class, 'save' ) );
+		remove_action( "save_post_$cpt", array( Store::class, 'on_change' ), (int) $priority );
 		wp_update_post(
 			array(
 				'ID'          => $post_id,
-				'post_status' => 'draft',
+				'post_status' => $status,
 			)
 		);
-		add_action( 'save_post_' . Store::CPT, array( self::class, 'save' ) );
+		add_action( "save_post_$cpt", array( self::class, 'save' ) );
+		if ( false !== $priority ) {
+			add_action( "save_post_$cpt", array( Store::class, 'on_change' ), $priority );
+		}
+		unset( self::$was[ $post_id ] ); // The nested update recorded a status of its own.
+	}
+
+	/**
+	 * Makes the list search look in the source and target, since redirects have no title.
+	 *
+	 * @param string    $search SQL for the search, empty when not searching.
+	 * @param \WP_Query $query  The query.
+	 */
+	public static function search( $search, $query ) {
+		global $wpdb;
+		if ( ! $search || ! $query->is_main_query() || Store::CPT !== $query->get( 'post_type' ) ) {
+			return $search;
+		}
+		$like = '%' . $wpdb->esc_like( trim( (string) $query->get( 's' ) ) ) . '%';
+		return $wpdb->prepare(
+			" AND EXISTS ( SELECT 1 FROM {$wpdb->postmeta} sr WHERE sr.post_id = {$wpdb->posts}.ID AND sr.meta_key IN ( %s, %s ) AND sr.meta_value LIKE %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names only.
+			Store::key( 'source' ),
+			Store::key( 'target' ),
+			$like
+		);
+	}
+
+	/**
+	 * Says "Redirect", not "Post", after a save.
+	 *
+	 * @param array $messages Messages by post type.
+	 */
+	public static function messages( $messages ) {
+		$messages[ Store::CPT ] = array(
+			1  => __( 'Redirect updated.', 'shakewell-redirects' ),
+			4  => __( 'Redirect updated.', 'shakewell-redirects' ),
+			5  => __( 'Redirect restored to an earlier version.', 'shakewell-redirects' ),
+			6  => __( 'Redirect published.', 'shakewell-redirects' ),
+			7  => __( 'Redirect saved.', 'shakewell-redirects' ),
+			8  => __( 'Redirect submitted.', 'shakewell-redirects' ),
+			9  => __( 'Redirect scheduled.', 'shakewell-redirects' ),
+			10 => __( 'Redirect draft updated.', 'shakewell-redirects' ),
+		);
+		return $messages;
 	}
 
 	/**

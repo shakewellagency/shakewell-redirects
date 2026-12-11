@@ -48,4 +48,17 @@ final class RestTest extends BaseCase {
 		$etag = $this->get()->get_headers()['ETag'];
 		$this->assertSame( 304, $this->get( array( 'If-None-Match' => $etag ) )->get_status() );
 	}
+
+	public function test_weak_and_listed_etags_get_304(): void {
+		$this->make();
+		$etag = $this->get()->get_headers()['ETag'];
+		$this->assertSame( 304, $this->get( array( 'If-None-Match' => 'W/' . $etag ) )->get_status() );
+		$this->assertSame( 304, $this->get( array( 'If-None-Match' => '"stale", ' . $etag ) )->get_status() );
+		$this->assertSame( 304, $this->get( array( 'If-None-Match' => '*' ) )->get_status() );
+	}
+
+	public function test_a_different_etag_gets_the_list(): void {
+		$this->make();
+		$this->assertSame( 200, $this->get( array( 'If-None-Match' => '"stale"' ) )->get_status() );
+	}
 }

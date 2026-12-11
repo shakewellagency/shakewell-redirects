@@ -126,4 +126,13 @@ final class ValidationTest extends BaseCase {
 		self::factory()->post->create( array( 'post_type' => 'page', 'post_name' => 'soon', 'post_status' => 'draft' ) );
 		$this->assertSame( array(), $this->check( array( 'source' => '/soon/' ) )['warnings'] );
 	}
+
+	public function test_full_urls_on_extra_local_hosts_are_checked_for_double_hops(): void {
+		$this->make( array( 'source' => '/b/', 'target' => '/c/' ) );
+		$f = array( 'target' => 'https://www.example.org/b/' );
+		$this->assertSame( array(), $this->check( $f )['errors'], 'Not this site without the filter.' );
+		add_filter( 'shakewell_redirects_local_hosts', static fn( $hosts ) => array_merge( $hosts, array( 'WWW.example.org' ) ) );
+		$this->assertNotEmpty( $this->check( $f )['errors'] );
+		$this->assertNotEmpty( $this->check( array( 'target' => home_url( '/b/' ) ) )['errors'], 'The home URL still counts.' );
+	}
 }

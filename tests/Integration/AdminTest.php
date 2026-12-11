@@ -145,6 +145,37 @@ final class AdminTest extends BaseCase {
 		$this->assertSame( 'draft', get_post_status( $bad ) );
 	}
 
+	private function search( string $term ): array {
+		Admin::boot();
+		$GLOBALS['wp_the_query'] = $GLOBALS['wp_query'] = new \WP_Query(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+		return wp_list_pluck(
+			$GLOBALS['wp_query']->query( array( 'post_type' => Store::CPT, 'post_status' => 'any', 's' => $term ) ),
+			'ID'
+		);
+	}
+
+	public function test_list_search_finds_a_redirect_without_a_title_by_source_or_target(): void {
+		$id = $this->make( array( 'source' => '/shop/Sale/', 'target' => 'https://example.org/offers/' ) );
+		$this->make( array( 'source' => '/other/', 'target' => '/else/' ) );
+		$this->assertSame( array( $id ), $this->search( 'shop/sale' ) );
+		$this->assertSame( array( $id ), $this->search( 'example.org/offers' ) );
+		$this->assertSame( array(), $this->search( 'nothing-like-this' ) );
+	}
+
+	public function test_list_search_treats_percent_and_underscore_literally(): void {
+		$this->make( array( 'source' => '/a/' ) );
+		$this->assertSame( array(), $this->search( '%' ) );
+		$this->assertSame( array(), $this->search( '_' ) );
+	}
+
+	public function test_messages_and_labels_say_redirect_not_post(): void {
+		$messages = Admin::messages( array() );
+		$this->assertSame( 'Redirect published.', $messages[ Store::CPT ][6] );
+		$this->assertSame( 'Search redirects', get_post_type_object( Store::CPT )->labels->search_items );
+		$dup = \Shakewell\Redirects\Rules::validate( array( 'source' => '/a/', 'target' => '/b/', 'code' => 301, 'match' => 'exact', 'enabled' => true ), array( Store::row( $this->make( array( 'source' => '/a/' ) ) ) ) );
+		$this->assertStringNotContainsString( 'A exact', $dup['errors'][0] );
+	}
+
 	public function test_warning_is_shown_but_the_redirect_is_saved(): void {
 		$this->set_permalink_structure( '/%postname%/' );
 		self::factory()->post->create( array( 'post_type' => 'page', 'post_name' => 'live-page' ) );

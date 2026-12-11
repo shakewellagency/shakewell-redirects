@@ -33,6 +33,8 @@ final class Admin {
 		add_action( "save_post_$cpt", array( self::class, 'save' ) );
 		add_filter( 'redirect_post_location', array( self::class, 'drop_saved_message' ) );
 		add_action( 'admin_notices', array( self::class, 'notices' ) );
+		add_filter( 'posts_search', array( self::class, 'search' ), 10, 2 );
+		add_filter( 'post_updated_messages', array( self::class, 'messages' ) );
 		add_filter( "manage_{$cpt}_posts_columns", array( self::class, 'columns' ) );
 		add_action( "manage_{$cpt}_posts_custom_column", array( self::class, 'column' ), 10, 2 );
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
@@ -221,6 +223,42 @@ final class Admin {
 		add_action( "save_post_$cpt", array( self::class, 'save' ) );
 		add_action( "save_post_$cpt", array( Store::class, 'on_change' ), 20 );
 		unset( self::$was[ $post_id ] ); // The nested update recorded a status of its own.
+	}
+
+	/**
+	 * Makes the list search look in the source and target, since redirects have no title.
+	 *
+	 * @param string    $search SQL for the search, empty when not searching.
+	 * @param \WP_Query $query  The query.
+	 */
+	public static function search( $search, $query ) {
+		global $wpdb;
+		if ( ! $search || ! $query->is_main_query() || Store::CPT !== $query->get( 'post_type' ) ) {
+			return $search;
+		}
+		$like = '%' . $wpdb->esc_like( trim( wp_unslash( (string) $query->get( 's' ) ) ) ) . '%';
+		return $wpdb->prepare(
+			" AND EXISTS ( SELECT 1 FROM {$wpdb->postmeta} sr WHERE sr.post_id = {$wpdb->posts}.ID AND sr.meta_key IN ( %s, %s ) AND sr.meta_value LIKE %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names only.
+			Store::key( 'source' ),
+			Store::key( 'target' ),
+			$like
+		);
+	}
+
+	/**
+	 * Says "Redirect", not "Post", after a save.
+	 *
+	 * @param array $messages Messages by post type.
+	 */
+	public static function messages( $messages ) {
+		$messages[ Store::CPT ] = array(
+			1  => __( 'Redirect updated.', 'shakewell-redirects' ),
+			4  => __( 'Redirect updated.', 'shakewell-redirects' ),
+			6  => __( 'Redirect published.', 'shakewell-redirects' ),
+			7  => __( 'Redirect saved.', 'shakewell-redirects' ),
+			10 => __( 'Redirect draft updated.', 'shakewell-redirects' ),
+		);
+		return $messages;
 	}
 
 	/**

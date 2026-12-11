@@ -63,6 +63,7 @@ final class Store {
 					'add_new'       => __( 'Add redirect', 'shakewell-redirects' ),
 					'add_new_item'  => __( 'Add redirect', 'shakewell-redirects' ),
 					'edit_item'     => __( 'Edit redirect', 'shakewell-redirects' ),
+					'search_items'  => __( 'Search redirects', 'shakewell-redirects' ),
 					'not_found'     => __( 'No redirects found.', 'shakewell-redirects' ),
 				),
 				'public'              => false,

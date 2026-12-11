@@ -96,7 +96,21 @@ final class AdminTest extends BaseCase {
 		$this->assertSame( 'publish', get_post_status( $id ) );
 		$this->assertSame( '/new/', get_post_meta( $id, Store::key( 'target' ), true ) );
 		$this->assertSame( array( '/orig/' ), wp_list_pluck( Store::live(), 'source' ) );
-		$this->assertStringContainsString( 'notice-error', $this->notice_html() );
+		$this->assertStringContainsString( 'still points at /new/', $this->notice_html() );
+	}
+
+	public function test_quick_edit_of_a_scheduled_redirect_cannot_publish_a_double_hop(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$b = $this->make( array( 'source' => '/b/', 'target' => '/c/' ), 'future' );
+		wp_update_post( array( 'ID' => $b, 'post_status' => 'future', 'post_date' => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS ), 'post_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS ) ) );
+		$this->make( array( 'source' => '/a/', 'target' => '/b/' ) );
+		$this->assertSame( 'future', get_post_status( $b ) );
+		Admin::boot();
+		// Quick Edit with the date set to now and the status Published.
+		wp_update_post( array( 'ID' => $b, 'post_status' => 'publish', 'post_date' => current_time( 'mysql' ), 'post_date_gmt' => current_time( 'mysql', true ), 'edit_date' => true ) );
+		$this->assertSame( 'draft', get_post_status( $b ) );
+		$this->assertSame( array( '/a/' ), wp_list_pluck( Store::live(), 'source' ) );
+		$this->assertStringContainsString( 'Not published: /b/', $this->notice_html() );
 	}
 
 	public function test_refused_first_publish_stays_a_draft(): void {

@@ -172,7 +172,11 @@ final class Admin {
 			return;
 		}
 		set_transient( "shakewell_redirects_values_$user", $f, 120 );
-		if ( 'publish' !== $was ) {
+		if ( 'publish' === $was ) {
+			/* translators: %s: the target the live redirect still points at */
+			$res['errors'][] = sprintf( __( 'Nothing was changed. The redirect is still live and still points at %s.', 'shakewell-redirects' ), Store::row( $post_id )['target'] );
+			set_transient( "shakewell_redirects_notice_$user", $res, 120 );
+		} else {
 			self::set_status( $post_id, 'draft' );
 		}
 	}
@@ -202,7 +206,7 @@ final class Admin {
 			$res['errors']
 		);
 		set_transient( 'shakewell_redirects_notice_' . get_current_user_id(), $res, 120 );
-		self::set_status( $post_id, in_array( $was, array( 'pending', 'private', 'future' ), true ) ? $was : 'draft' );
+		self::set_status( $post_id, in_array( $was, array( 'pending', 'private' ), true ) ? $was : 'draft' );
 	}
 
 	/**
@@ -212,10 +216,10 @@ final class Admin {
 	 * @param string $status  New status.
 	 */
 	private static function set_status( int $post_id, string $status ): void {
-		$cpt    = Store::CPT;
-		$hooked = has_action( "save_post_$cpt", array( Store::class, 'on_change' ) );
+		$cpt      = Store::CPT;
+		$priority = has_action( "save_post_$cpt", array( Store::class, 'on_change' ) );
 		remove_action( "save_post_$cpt", array( self::class, 'save' ) );
-		remove_action( "save_post_$cpt", array( Store::class, 'on_change' ), 20 );
+		remove_action( "save_post_$cpt", array( Store::class, 'on_change' ), (int) $priority );
 		wp_update_post(
 			array(
 				'ID'          => $post_id,
@@ -223,8 +227,8 @@ final class Admin {
 			)
 		);
 		add_action( "save_post_$cpt", array( self::class, 'save' ) );
-		if ( false !== $hooked ) {
-			add_action( "save_post_$cpt", array( Store::class, 'on_change' ), 20 );
+		if ( false !== $priority ) {
+			add_action( "save_post_$cpt", array( Store::class, 'on_change' ), $priority );
 		}
 		unset( self::$was[ $post_id ] ); // The nested update recorded a status of its own.
 	}

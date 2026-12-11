@@ -84,7 +84,7 @@ final class Rules {
 		 * @param string[] $hosts Host names. Starts with the host of home_url().
 		 */
 		$hosts = (array) apply_filters( 'shakewell_redirects_local_hosts', array( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) );
-		if ( $host && in_array( strtolower( $host ), array_map( 'strtolower', array_filter( $hosts ) ), true ) ) {
+		if ( $host && in_array( strtolower( $host ), array_map( 'strtolower', array_filter( $hosts, 'is_string' ) ), true ) ) {
 			$path = (string) wp_parse_url( $target, PHP_URL_PATH );
 			return '' === $path ? '/' : $path;
 		}

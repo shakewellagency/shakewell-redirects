@@ -181,7 +181,8 @@ final class Admin {
 	 * Validates a redirect that was published without the edit form (Quick Edit, Bulk Edit) and puts it back if it fails.
 	 *
 	 * A redirect that was already live is left alone: nothing about its stored values changed.
-	 * ponytail: admin requests only; WP-CLI or code that publishes a redirect directly is not checked.
+	 * Note: Admin::boot() runs only on admin requests (admin-ajax included, so Quick Edit is covered). WP-CLI, cron and code that
+	 * publish a redirect directly are not checked.
 	 *
 	 * @param int         $post_id Post id.
 	 * @param string|null $was     Status before the update, null when this was not an update.
@@ -201,7 +202,7 @@ final class Admin {
 			$res['errors']
 		);
 		set_transient( 'shakewell_redirects_notice_' . get_current_user_id(), $res, 120 );
-		self::set_status( $post_id, 'auto-draft' === $was ? 'draft' : $was );
+		self::set_status( $post_id, in_array( $was, array( 'pending', 'private', 'future' ), true ) ? $was : 'draft' );
 	}
 
 	/**
@@ -211,7 +212,8 @@ final class Admin {
 	 * @param string $status  New status.
 	 */
 	private static function set_status( int $post_id, string $status ): void {
-		$cpt = Store::CPT;
+		$cpt    = Store::CPT;
+		$hooked = has_action( "save_post_$cpt", array( Store::class, 'on_change' ) );
 		remove_action( "save_post_$cpt", array( self::class, 'save' ) );
 		remove_action( "save_post_$cpt", array( Store::class, 'on_change' ), 20 );
 		wp_update_post(
@@ -221,7 +223,9 @@ final class Admin {
 			)
 		);
 		add_action( "save_post_$cpt", array( self::class, 'save' ) );
-		add_action( "save_post_$cpt", array( Store::class, 'on_change' ), 20 );
+		if ( false !== $hooked ) {
+			add_action( "save_post_$cpt", array( Store::class, 'on_change' ), 20 );
+		}
 		unset( self::$was[ $post_id ] ); // The nested update recorded a status of its own.
 	}
 
@@ -236,7 +240,7 @@ final class Admin {
 		if ( ! $search || ! $query->is_main_query() || Store::CPT !== $query->get( 'post_type' ) ) {
 			return $search;
 		}
-		$like = '%' . $wpdb->esc_like( trim( wp_unslash( (string) $query->get( 's' ) ) ) ) . '%';
+		$like = '%' . $wpdb->esc_like( trim( (string) $query->get( 's' ) ) ) . '%';
 		return $wpdb->prepare(
 			" AND EXISTS ( SELECT 1 FROM {$wpdb->postmeta} sr WHERE sr.post_id = {$wpdb->posts}.ID AND sr.meta_key IN ( %s, %s ) AND sr.meta_value LIKE %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names only.
 			Store::key( 'source' ),
@@ -254,8 +258,11 @@ final class Admin {
 		$messages[ Store::CPT ] = array(
 			1  => __( 'Redirect updated.', 'shakewell-redirects' ),
 			4  => __( 'Redirect updated.', 'shakewell-redirects' ),
+			5  => __( 'Redirect restored to an earlier version.', 'shakewell-redirects' ),
 			6  => __( 'Redirect published.', 'shakewell-redirects' ),
 			7  => __( 'Redirect saved.', 'shakewell-redirects' ),
+			8  => __( 'Redirect submitted.', 'shakewell-redirects' ),
+			9  => __( 'Redirect scheduled.', 'shakewell-redirects' ),
 			10 => __( 'Redirect draft updated.', 'shakewell-redirects' ),
 		);
 		return $messages;

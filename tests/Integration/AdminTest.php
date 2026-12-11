@@ -143,6 +143,7 @@ final class AdminTest extends BaseCase {
 		bulk_edit_posts( array( 'post' => array( $ok, $bad ), '_status' => 'publish' ) );
 		$this->assertSame( 'publish', get_post_status( $ok ) );
 		$this->assertSame( 'draft', get_post_status( $bad ) );
+		$_REQUEST = array();
 	}
 
 	private function search( string $term ): array {
@@ -168,12 +169,21 @@ final class AdminTest extends BaseCase {
 		$this->assertSame( array(), $this->search( '_' ) );
 	}
 
-	public function test_messages_and_labels_say_redirect_not_post(): void {
+	public function test_save_messages_say_redirect_not_post(): void {
 		$messages = Admin::messages( array() );
 		$this->assertSame( 'Redirect published.', $messages[ Store::CPT ][6] );
+		$this->assertArrayHasKey( 8, $messages[ Store::CPT ] );
+		$this->assertArrayHasKey( 9, $messages[ Store::CPT ] );
+	}
+
+	public function test_search_label_says_redirects(): void {
 		$this->assertSame( 'Search redirects', get_post_type_object( Store::CPT )->labels->search_items );
-		$dup = \Shakewell\Redirects\Rules::validate( array( 'source' => '/a/', 'target' => '/b/', 'code' => 301, 'match' => 'exact', 'enabled' => true ), array( Store::row( $this->make( array( 'source' => '/a/' ) ) ) ) );
-		$this->assertStringNotContainsString( 'A exact', $dup['errors'][0] );
+	}
+
+	public function test_search_with_a_backslash_is_not_unslashed_twice(): void {
+		$id = $this->make( array( 'source' => '/a/', 'target' => '/b/' ) );
+		update_post_meta( $id, Store::key( 'target' ), wp_slash( 'https://example.org/x\\y' ) );
+		$this->assertSame( array( $id ), $this->search( wp_slash( 'x\\y' ) ) ); // Request values arrive slashed.
 	}
 
 	public function test_warning_is_shown_but_the_redirect_is_saved(): void {

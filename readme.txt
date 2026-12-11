@@ -4,7 +4,7 @@ Tags: redirects, 301, seo, headless, rest-api
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.1.1
+Stable tag: 0.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -109,6 +109,14 @@ Yes. See Headless sites above.
 Please do not open a public issue. Follow SECURITY.md in the plugin's repository.
 
 == Changelog ==
+
+= 0.1.2 =
+* New filter shakewell_redirects_local_hosts adds hosts treated as local by the loop and double-hop checks.
+* A refused edit to a live redirect leaves it live with its old values, and Quick Edit and Bulk Edit can no longer publish a redirect that fails validation.
+* The admin list search covers the source and target fields.
+* If-None-Match accepts weak tags, lists of tags and *.
+* Uninstall also deletes trashed redirects.
+* Tested up to WordPress 7.2.
 
 = 0.1.1 =
 * Site-neutral examples and test data, and the readme contributor field.

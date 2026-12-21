@@ -92,6 +92,16 @@ final class Rules {
 	}
 
 	/**
+	 * Whether a path on this site is a published post or page (not a redirect).
+	 *
+	 * @param string $path Path on this site.
+	 */
+	private static function is_published( string $path ): bool {
+		$id = url_to_postid( home_url( $path ) );
+		return $id && 'publish' === get_post_status( $id ) && Store::CPT !== get_post_type( $id );
+	}
+
+	/**
 	 * Validates one redirect against the others already stored (or pending in an import).
 	 *
 	 * @param array $f      Fields: source, target, code, match, enabled (bool).
@@ -152,6 +162,15 @@ final class Rules {
 					/* translators: %s: source path of the other redirect */
 					$errors[] = sprintf( __( 'The redirect %s points at this source, which would make a double hop or loop.', 'shakewell-redirects' ), $o['source'] );
 				}
+			}
+		}
+
+		if ( ! $errors && $f['enabled'] ) {
+			// A warning, not a block: on a headless site the target may be a front-end page WordPress does not know.
+			$local = self::local_path( $f['target'] );
+			$path  = null === $local ? '' : (string) strtok( $local, '?#' );
+			if ( '' !== $path && '/' !== $path && ! self::is_published( $path ) ) {
+				$warnings[] = __( 'The target is not a published page on this site. Check that the page exists before relying on this redirect.', 'shakewell-redirects' );
 			}
 		}
 

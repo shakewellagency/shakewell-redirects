@@ -17,7 +17,13 @@ final class ValidationTest extends BaseCase {
 		return Rules::validate( $f, Store::all( $exclude ) );
 	}
 
+	private function page( string $slug, string $status = 'publish' ): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		self::factory()->post->create( array( 'post_type' => 'page', 'post_name' => $slug, 'post_status' => $status ) );
+	}
+
 	public function test_a_valid_redirect_has_no_errors_or_warnings(): void {
+		$this->page( 'y' );
 		$this->assertSame( array( 'errors' => array(), 'warnings' => array() ), $this->check( array() ) );
 	}
 
@@ -119,6 +125,20 @@ final class ValidationTest extends BaseCase {
 		$res = $this->check( array( 'source' => '/about-us/' ) );
 		$this->assertSame( array(), $res['errors'] );
 		$this->assertCount( 1, $res['warnings'] );
+	}
+
+	public function test_target_that_is_not_a_published_page_warns_but_does_not_block(): void {
+		$this->page( 'live' );
+		$this->page( 'soon', 'draft' );
+		foreach ( array( '/missing/', '/soon/' ) as $target ) {
+			$res = $this->check( array( 'target' => $target ) );
+			$this->assertSame( array(), $res['errors'], $target );
+			$this->assertCount( 1, $res['warnings'], $target );
+		}
+		foreach ( array( '/live/', '/live/?a=1', '/', 'https://elsewhere.example/x/', '/gone/' ) as $target ) {
+			$over = '/gone/' === $target ? array( 'target' => $target, 'enabled' => false ) : array( 'target' => $target );
+			$this->assertSame( array(), $this->check( $over )['warnings'], $target );
+		}
 	}
 
 	public function test_draft_page_does_not_warn(): void {

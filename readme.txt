@@ -110,6 +110,9 @@ Please do not open a public issue. Follow SECURITY.md in the plugin's repository
 
 == Changelog ==
 
+= Unreleased =
+* A warning when an enabled redirect's target is not a published page on this site (it never blocks a save).
+
 = 0.1.2 =
 * New filter shakewell_redirects_local_hosts adds hosts treated as local by the loop and double-hop checks.
 * A refused edit to a live redirect leaves it live with its old values, and Quick Edit and Bulk Edit can no longer publish a redirect that fails validation.

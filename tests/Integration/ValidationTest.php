@@ -120,7 +120,7 @@ final class ValidationTest extends BaseCase {
 	}
 
 	public function test_source_that_is_a_published_page_warns_but_does_not_block(): void {
-		$this->set_permalink_structure( '/%postname%/' );
+		$this->page( 'y' );
 		self::factory()->post->create( array( 'post_type' => 'page', 'post_name' => 'about-us', 'post_title' => 'About us' ) );
 		$res = $this->check( array( 'source' => '/about-us/' ) );
 		$this->assertSame( array(), $res['errors'] );
@@ -142,7 +142,7 @@ final class ValidationTest extends BaseCase {
 	}
 
 	public function test_draft_page_does_not_warn(): void {
-		$this->set_permalink_structure( '/%postname%/' );
+		$this->page( 'y' );
 		self::factory()->post->create( array( 'post_type' => 'page', 'post_name' => 'soon', 'post_status' => 'draft' ) );
 		$this->assertSame( array(), $this->check( array( 'source' => '/soon/' ) )['warnings'] );
 	}

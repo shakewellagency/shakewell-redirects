@@ -111,7 +111,7 @@ Please do not open a public issue. Follow SECURITY.md in the plugin's repository
 == Changelog ==
 
 = Unreleased =
-* A warning when an enabled redirect's target is not a published page on this site (it never blocks a save).
+* A warning when an enabled redirect's target on this WordPress site does not match a published page or post (it never blocks a save; archives and files can be ignored, and front-end hosts are not checked).
 
 = 0.1.2 =
 * New filter shakewell_redirects_local_hosts adds hosts treated as local by the loop and double-hop checks.

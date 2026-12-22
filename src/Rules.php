@@ -166,11 +166,13 @@ final class Rules {
 		}
 
 		if ( ! $errors && $f['enabled'] ) {
-			// A warning, not a block: on a headless site the target may be a front-end page WordPress does not know.
-			$local = self::local_path( $f['target'] );
-			$path  = null === $local ? '' : (string) strtok( $local, '?#' );
+			// A warning, not a block. Only for a path or a URL on this WordPress site's own host: a front-end host added with
+			// shakewell_redirects_local_hosts is a headless site's pages, which WordPress does not know.
+			$own  = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+			$host = strtolower( (string) wp_parse_url( $f['target'], PHP_URL_HOST ) );
+			$path = '' === $host || $host === $own ? (string) strtok( (string) self::local_path( $f['target'] ), '?#' ) : '';
 			if ( '' !== $path && '/' !== $path && ! self::is_published( $path ) ) {
-				$warnings[] = __( 'The target is not a published page on this site. Check that the page exists before relying on this redirect.', 'shakewell-redirects' );
+				$warnings[] = __( 'WordPress could not match the target to a published page or post. If it is an archive, a file or another kind of address, you can ignore this; otherwise check that the page exists.', 'shakewell-redirects' );
 			}
 		}
 

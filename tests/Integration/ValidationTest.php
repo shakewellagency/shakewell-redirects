@@ -141,6 +141,20 @@ final class ValidationTest extends BaseCase {
 		}
 	}
 
+	public function test_target_warning_covers_this_site_only_not_a_headless_front_end_host(): void {
+		$this->page( 'live' );
+		add_filter( 'shakewell_redirects_local_hosts', static fn( $hosts ) => array_merge( $hosts, array( 'www.example.org' ) ) );
+		$this->assertSame( array(), $this->check( array( 'target' => 'https://www.example.org/missing/' ) )['warnings'], 'A front-end host is not checked.' );
+		$this->assertCount( 1, $this->check( array( 'target' => home_url( '/missing/' ) ) )['warnings'], 'The WordPress host is.' );
+	}
+
+	public function test_target_warning_says_what_it_checked_so_an_archive_or_file_can_be_ignored(): void {
+		$this->page( 'live' );
+		$msg = $this->check( array( 'target' => '/category/news/' ) )['warnings'][0];
+		$this->assertStringContainsString( 'could not match', $msg );
+		$this->assertStringContainsString( 'archive', $msg );
+	}
+
 	public function test_draft_page_does_not_warn(): void {
 		$this->page( 'y' );
 		self::factory()->post->create( array( 'post_type' => 'page', 'post_name' => 'soon', 'post_status' => 'draft' ) );

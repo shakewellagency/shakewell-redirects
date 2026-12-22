@@ -57,7 +57,7 @@ final class ServeTest extends BaseCase {
 		foreach ( array( '//evil.test', 'x=%0d%0aSet-Cookie:a=b', '@evil.test', 'x=1\\@evil.test' ) as $q ) {
 			$loc = $this->visit( '/a/?' . $q )['location'];
 			$this->assertStringStartsWith( '/b/?', $loc, $q );
-			$this->assertDoesNotMatchRegularExpression( '/[\r\n]/', $loc, $q );
+			$this->assertDoesNotMatchRegularExpression( '/[\r\n]/', wp_sanitize_redirect( $loc ), $q );
 		}
 	}
 

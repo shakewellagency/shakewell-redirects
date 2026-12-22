@@ -37,6 +37,12 @@ final class ServeTest extends BaseCase {
 		$this->assertSame( '/new/', $this->visit( '/old/' )['location'] );
 	}
 
+	public function test_carrying_the_query_can_be_switched_off_with_the_filter(): void {
+		$this->make();
+		add_filter( 'shakewell_redirects_forward_query', '__return_false' );
+		$this->assertSame( '/new/', $this->visit( '/old/?utm_source=x' )['location'] );
+	}
+
 	public function test_carried_query_merges_with_the_targets_own_and_keeps_the_fragment_last(): void {
 		$this->make( array( 'source' => '/a/', 'target' => '/b/?form=1#top' ) );
 		$this->assertSame( '/b/?form=1&utm=x#top', $this->visit( '/a/?form=2&utm=x' )['location'] );

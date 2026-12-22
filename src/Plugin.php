@@ -47,6 +47,7 @@ final class Plugin {
 			$path = substr( $path, strlen( $home ) );
 		}
 		$hit = Rules::find( $path, Store::live() );
+		$hit = $hit ? array_merge( $hit, array( 'target' => Rules::with_query( $hit['target'], (string) wp_parse_url( (string) $uri, PHP_URL_QUERY ) ) ) ) : null;
 		// wp_redirect, not wp_safe_redirect: external targets are editor-entered and validated on save.
 		if ( $hit && wp_redirect( $hit['target'], $hit['code'], 'Shakewell Redirects' ) ) { // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
 			exit;

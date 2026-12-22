@@ -67,6 +67,31 @@ final class Rules {
 	}
 
 	/**
+	 * Adds a request's query string to a redirect target: the target's own keys win, the other pairs are appended after its
+	 * query and before its fragment. Only ever extends the query, so it cannot change the host or the path.
+	 *
+	 * @param string $target Redirect target as stored.
+	 * @param string $query  The request's query string, without the "?".
+	 */
+	public static function with_query( string $target, string $query ): string {
+		$pairs = static fn( string $q ): array => array_filter( explode( '&', $q ), 'strlen' );
+		$key   = static fn( string $pair ): string => urldecode( explode( '=', $pair, 2 )[0] );
+		$hash  = '';
+		$at    = strpos( $target, '#' );
+		if ( false !== $at ) {
+			$hash   = substr( $target, $at );
+			$target = substr( $target, 0, $at );
+		}
+		$mark = strpos( $target, '?' );
+		$own  = false === $mark ? array() : $pairs( substr( $target, $mark + 1 ) );
+		$new  = array_filter( $pairs( $query ), static fn( $pair ) => ! in_array( $key( $pair ), array_map( $key, $own ), true ) );
+		if ( ! $new ) {
+			return $target . $hash;
+		}
+		return $target . ( false === $mark ? '?' : ( $own ? '&' : '' ) ) . implode( '&', $new ) . $hash;
+	}
+
+	/**
 	 * The path of a target on this site, or null for an external one.
 	 *
 	 * @param string $target Redirect target.

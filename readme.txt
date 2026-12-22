@@ -26,10 +26,10 @@ It warns, without blocking, when the source is the URL of a published post or pa
 
 **Matching rules**
 
-* The path is compared case-insensitively. A trailing slash is optional on both sides. The query string and fragment are ignored.
+* The path is compared case-insensitively. A trailing slash is optional on both sides. The query string and fragment are ignored when matching.
 * Exact: matches that one path only.
 * Prefix: matches the source path and everything under it. `/shop/sale/` matches `/shop/sale/` and `/shop/sale/january/`, but not `/shop/salex/`.
-* A prefix rule sends everything to the target. It does not keep the rest of the path, and the visitor's query string is not added to the target.
+* A prefix rule sends everything to the target. It does not keep the rest of the path. The visitor's query string is added to the target (the target's own keys win).
 * An exact rule beats a prefix rule. Between prefix rules the longest source wins.
 * A prefix rule on "/" is refused.
 * Status codes: 301, 302, 307 and 308.
@@ -90,7 +90,7 @@ No. Everything under the source goes to the target. This matches rules such as `
 
 = Is the query string passed on? =
 
-No. The query string is ignored for matching and is not added to the target.
+Yes. The query string is ignored for matching, then added to the target. If the target has its own query, its keys win and the visitor's other pairs are added after it. Switch it off with the `shakewell_redirects_forward_query` filter.
 
 = Why was my redirect saved as a draft? =
 
@@ -109,6 +109,10 @@ Yes. See Headless sites above.
 Please do not open a public issue. Follow SECURITY.md in the plugin's repository.
 
 == Changelog ==
+
+= Unreleased =
+
+* The visitor's query string is now added to the redirect target (the target's own keys win). Before, it was dropped. Turn it off with `add_filter( 'shakewell_redirects_forward_query', '__return_false' );`.
 
 = 0.1.2 =
 * New filter shakewell_redirects_local_hosts adds hosts treated as local by the loop and double-hop checks.

@@ -31,9 +31,34 @@ final class ServeTest extends BaseCase {
 		$this->assertNotNull( $this->visit( '/c/d' ) );
 	}
 
-	public function test_query_string_is_ignored_for_matching_and_not_forwarded(): void {
+	public function test_query_string_is_ignored_for_matching_and_carried_to_the_target(): void {
 		$this->make();
+		$this->assertSame( '/new/?utm_source=x', $this->visit( '/old/?utm_source=x' )['location'] );
+		$this->assertSame( '/new/', $this->visit( '/old/' )['location'] );
+	}
+
+	public function test_carrying_the_query_can_be_switched_off_with_the_filter(): void {
+		$this->make();
+		add_filter( 'shakewell_redirects_forward_query', '__return_false' );
 		$this->assertSame( '/new/', $this->visit( '/old/?utm_source=x' )['location'] );
+	}
+
+	public function test_carried_query_merges_with_the_targets_own_and_keeps_the_fragment_last(): void {
+		$this->make( array( 'source' => '/a/', 'target' => '/b/?form=1#top' ) );
+		$this->assertSame( '/b/?form=1&utm=x#top', $this->visit( '/a/?form=2&utm=x' )['location'] );
+		$this->make( array( 'source' => '/c/', 'target' => 'https://example.test/d' ) );
+		$this->assertSame( 'https://example.test/d?q=caf%C3%A9', $this->visit( '/c/?q=caf%C3%A9' )['location'] );
+		$this->make( array( 'source' => '/p/', 'target' => '/q/', 'match' => 'prefix' ) );
+		$this->assertSame( '/q/?x=1', $this->visit( '/p/deep/?x=1' )['location'] );
+	}
+
+	public function test_carried_query_cannot_change_the_host_or_inject_a_header(): void {
+		$this->make( array( 'source' => '/a/', 'target' => '/b/' ) );
+		foreach ( array( '//evil.test', 'x=%0d%0aSet-Cookie:a=b', '@evil.test', 'x=1\\@evil.test' ) as $q ) {
+			$loc = $this->visit( '/a/?' . $q )['location'];
+			$this->assertStringStartsWith( '/b/?', $loc, $q );
+			$this->assertDoesNotMatchRegularExpression( '/[\r\n]/', wp_sanitize_redirect( $loc ), $q );
+		}
 	}
 
 	public function test_exact_rule_does_not_match_children(): void {

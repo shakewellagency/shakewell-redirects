@@ -17,7 +17,13 @@ final class ValidationTest extends BaseCase {
 		return Rules::validate( $f, Store::all( $exclude ) );
 	}
 
+	private function page( string $slug, string $status = 'publish' ): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		self::factory()->post->create( array( 'post_type' => 'page', 'post_name' => $slug, 'post_status' => $status ) );
+	}
+
 	public function test_a_valid_redirect_has_no_errors_or_warnings(): void {
+		$this->page( 'y' );
 		$this->assertSame( array( 'errors' => array(), 'warnings' => array() ), $this->check( array() ) );
 	}
 
@@ -114,15 +120,43 @@ final class ValidationTest extends BaseCase {
 	}
 
 	public function test_source_that_is_a_published_page_warns_but_does_not_block(): void {
-		$this->set_permalink_structure( '/%postname%/' );
+		$this->page( 'y' );
 		self::factory()->post->create( array( 'post_type' => 'page', 'post_name' => 'about-us', 'post_title' => 'About us' ) );
 		$res = $this->check( array( 'source' => '/about-us/' ) );
 		$this->assertSame( array(), $res['errors'] );
 		$this->assertCount( 1, $res['warnings'] );
 	}
 
+	public function test_target_that_is_not_a_published_page_warns_but_does_not_block(): void {
+		$this->page( 'live' );
+		$this->page( 'soon', 'draft' );
+		foreach ( array( '/missing/', '/soon/' ) as $target ) {
+			$res = $this->check( array( 'target' => $target ) );
+			$this->assertSame( array(), $res['errors'], $target );
+			$this->assertCount( 1, $res['warnings'], $target );
+		}
+		foreach ( array( '/live/', '/live/?a=1', '/', 'https://elsewhere.example/x/', '/gone/' ) as $target ) {
+			$over = '/gone/' === $target ? array( 'target' => $target, 'enabled' => false ) : array( 'target' => $target );
+			$this->assertSame( array(), $this->check( $over )['warnings'], $target );
+		}
+	}
+
+	public function test_target_warning_covers_this_site_only_not_a_headless_front_end_host(): void {
+		$this->page( 'live' );
+		add_filter( 'shakewell_redirects_local_hosts', static fn( $hosts ) => array_merge( $hosts, array( 'www.example.org' ) ) );
+		$this->assertSame( array(), $this->check( array( 'target' => 'https://www.example.org/missing/' ) )['warnings'], 'A front-end host is not checked.' );
+		$this->assertCount( 1, $this->check( array( 'target' => home_url( '/missing/' ) ) )['warnings'], 'The WordPress host is.' );
+	}
+
+	public function test_target_warning_says_what_it_checked_so_an_archive_or_file_can_be_ignored(): void {
+		$this->page( 'live' );
+		$msg = $this->check( array( 'target' => '/category/news/' ) )['warnings'][0];
+		$this->assertStringContainsString( 'could not match', $msg );
+		$this->assertStringContainsString( 'archive', $msg );
+	}
+
 	public function test_draft_page_does_not_warn(): void {
-		$this->set_permalink_structure( '/%postname%/' );
+		$this->page( 'y' );
 		self::factory()->post->create( array( 'post_type' => 'page', 'post_name' => 'soon', 'post_status' => 'draft' ) );
 		$this->assertSame( array(), $this->check( array( 'source' => '/soon/' ) )['warnings'] );
 	}

@@ -92,6 +92,16 @@ final class Rules {
 	}
 
 	/**
+	 * Whether a path on this site is a published post or page (not a redirect).
+	 *
+	 * @param string $path Path on this site.
+	 */
+	private static function is_published( string $path ): bool {
+		$id = url_to_postid( home_url( $path ) );
+		return $id && 'publish' === get_post_status( $id ) && Store::CPT !== get_post_type( $id );
+	}
+
+	/**
 	 * Validates one redirect against the others already stored (or pending in an import).
 	 *
 	 * @param array $f      Fields: source, target, code, match, enabled (bool).
@@ -152,6 +162,17 @@ final class Rules {
 					/* translators: %s: source path of the other redirect */
 					$errors[] = sprintf( __( 'The redirect %s points at this source, which would make a double hop or loop.', 'shakewell-redirects' ), $o['source'] );
 				}
+			}
+		}
+
+		if ( ! $errors && $f['enabled'] ) {
+			// A warning, not a block. Only for a path or a URL on this WordPress site's own host: a front-end host added with
+			// shakewell_redirects_local_hosts is a headless site's pages, which WordPress does not know.
+			$own  = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+			$host = strtolower( (string) wp_parse_url( $f['target'], PHP_URL_HOST ) );
+			$path = '' === $host || $host === $own ? (string) strtok( (string) self::local_path( $f['target'] ), '?#' ) : '';
+			if ( '' !== $path && '/' !== $path && ! self::is_published( $path ) ) {
+				$warnings[] = __( 'WordPress could not match the target to a published page or post. If it is an archive, a file or another kind of address, you can ignore this; otherwise check that the page exists.', 'shakewell-redirects' );
 			}
 		}
 
